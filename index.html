@@ -127,7 +127,7 @@ footer{max-width:1560px;margin:0 auto;padding:14px 22px 30px;color:var(--muted);
 <main>
   <section class="card" aria-labelledby="radarTitle">
     <h2 id="radarTitle">Perimeter Radar
-      <small>Detection at 4 km, warning at 2 km and critical alert at 500 m. Authorized shoe-tag wearers appear blue; untagged people and unknown objects appear red.</small>
+      <small>Detection at 4 km, warning at 2 km and critical alert at 500 m. Authorized shoe-tag wearers appear blue, vehicles appear as orange circles, and untagged people and unknown aircraft/drones appear red.</small>
     </h2>
     <div class="radar-wrap">
       <canvas id="radar" width="920" height="920" aria-label="Animated 4 kilometre radar simulation"></canvas>
@@ -139,12 +139,12 @@ footer{max-width:1560px;margin:0 auto;padding:14px 22px 30px;color:var(--muted);
       <span><i style="background:#2dff9a"></i>Protected site</span>
       <span><i style="background:#a78bfa"></i>RF interference source</span>
       <span>▲ Aircraft</span><span>■ Drone (cube)</span>
-      <span>▬ Vehicle</span><span>● Person</span>
+      <span style="color:#ff8a00">● Vehicle</span><span>● Person</span>
     </div>
     <div class="controls" aria-label="Simulation controls">
       <button type="button" data-spawn="plane">▲ Add aircraft</button>
       <button type="button" data-spawn="drone">■ Add drone</button>
-      <button type="button" data-spawn="car">▬ Add vehicle</button>
+      <button type="button" data-spawn="car">● Add vehicle</button>
       <button type="button" data-spawn="friend">● Add tagged friend</button>
       <button type="button" data-spawn="person">● Add unknown person</button>
       <button type="button" id="jamBtn" class="danger">⚠ Simulate jammer</button>
@@ -239,7 +239,7 @@ footer{max-width:1560px;margin:0 auto;padding:14px 22px 30px;color:var(--muted);
 const canvas=document.getElementById("radar"),ctx=canvas.getContext("2d");
 const W=canvas.width,H=canvas.height,CX=W/2,CY=H/2,R=405,MAX_RANGE=4000;
 let tracks=[],alertCount=0,stepCount=0,paused=false,jammerOn=false,sweep=-Math.PI/2,last=performance.now(),idSeq=1;
-const shapes={plane:"triangle",drone:"cube",car:"rectangle",friend:"circle",person:"circle"};
+const shapes={plane:"triangle",drone:"cube",car:"circle",friend:"circle",person:"circle"};
 const labels={plane:"Aircraft",drone:"Drone",car:"Vehicle",friend:"Tagged friend",person:"Unknown person"};
 const speeds={plane:145,drone:24,car:18,friend:2.2,person:2.6};
 
@@ -276,7 +276,7 @@ function spawn(kind,range,bearing,heading){
   };
   t.zone=zoneOf(t.range);
   tracks.push(t);
-  addAlert(`${t.id} ${labels[kind]} detected at ${(t.range/1000).toFixed(2)} km — ${t.identified?"authorized blue":"unknown red"}.`,
+  addAlert(`${t.id} ${labels[kind]} detected at ${(t.range/1000).toFixed(2)} km — ${kind==="car"?"orange vehicle circle":(t.identified?"authorized blue":"unknown red")}.`,
     t.identified?"ok":(t.zone==="CRITICAL"?"critical":"warning"));
   renderTable();
   return t;
@@ -335,17 +335,14 @@ function drawTrackMarker(t,p,color){
     ctx.beginPath(); // side face
     ctx.moveTo(s,-s+3);ctx.lineTo(s+d,-s+3-d);ctx.lineTo(s+d,s+3-d);ctx.lineTo(s,s+3);ctx.closePath();
     ctx.globalAlpha=.45;ctx.fill();ctx.globalAlpha=1;ctx.stroke();
-  }else if(shapes[t.kind]==="rectangle"){
-    // Vehicle: distinct wide rectangle aligned with heading, with cabin line.
-    ctx.rotate(heading);
-    ctx.beginPath();ctx.roundRect(-16,-8,32,16,3);ctx.fill();ctx.stroke();
-    ctx.beginPath();ctx.moveTo(-4,-8);ctx.lineTo(-4,8);ctx.moveTo(7,-8);ctx.lineTo(7,8);
-    ctx.strokeStyle="rgba(255,255,255,.75)";ctx.lineWidth=1.6;ctx.stroke();
   }else{
-    // People (tagged friend or unknown): circle.
-    ctx.beginPath();ctx.arc(0,0,11,0,Math.PI*2);ctx.fill();ctx.stroke();
-    ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);
-    ctx.fillStyle="#fff";ctx.fill();
+    // Vehicles and people: circle. Vehicles use a larger orange marker
+    // with a dark centre so they stay distinct from person markers.
+    const isVehicle=t.kind==="car";
+    ctx.beginPath();ctx.arc(0,0,isVehicle?13:11,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,isVehicle?5:4,0,Math.PI*2);
+    ctx.fillStyle=isVehicle?"#1f2937":"#fff";ctx.fill();
+    if(isVehicle){ctx.strokeStyle="#fff";ctx.lineWidth=1.6;ctx.stroke();}
   }
   ctx.restore();
 }
@@ -409,18 +406,19 @@ function drawRadar(){
   // Tracks
   for(const t of tracks){
     const p=polar(Math.min(t.range,4000),t.bearing);
-    const color=t.identified?"#3b82f6":"#ff3b4e";
+    const isVehicle=t.kind==="car";
+    const color=isVehicle?"#ff8a00":(t.identified?"#3b82f6":"#ff3b4e");
     if(t.trail.length>1){
       ctx.beginPath();ctx.moveTo(t.trail[0].x,t.trail[0].y);
       for(const q of t.trail)ctx.lineTo(q.x,q.y);
-      ctx.strokeStyle=t.identified?"rgba(96,165,250,.55)":"rgba(251,113,133,.55)";
+      ctx.strokeStyle=isVehicle?"rgba(255,138,0,.60)":(t.identified?"rgba(96,165,250,.55)":"rgba(251,113,133,.55)");
       ctx.lineWidth=2;ctx.stroke();
     }
     ctx.beginPath();ctx.arc(p.x,p.y,20,0,Math.PI*2);
-    ctx.fillStyle=t.identified?"rgba(59,130,246,.16)":"rgba(255,59,78,.16)";ctx.fill();
+    ctx.fillStyle=isVehicle?"rgba(255,138,0,.16)":(t.identified?"rgba(59,130,246,.16)":"rgba(255,59,78,.16)");ctx.fill();
     drawTrackMarker(t,p,color);
-    ctx.font="700 13px system-ui";ctx.fillStyle=t.identified?"#bfdbfe":"#fecdd3";
-    ctx.fillText(`${t.id} ${(t.range/1000).toFixed(1)}km`,p.x,p.y-25);
+    ctx.font="700 13px system-ui";ctx.fillStyle=isVehicle?"#fed7aa":(t.identified?"#bfdbfe":"#fecdd3");
+    ctx.fillText(`${t.id}${isVehicle?" VEHICLE":""} ${(t.range/1000).toFixed(1)}km`,p.x,p.y-25);
   }
 
   // Protected site
