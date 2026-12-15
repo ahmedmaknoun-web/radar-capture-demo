@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Radar Capture — Defensive Detection Simulation</title>
+<style>
+  :root{
+    --bg:#04100b; --panel:#081a12; --panel2:#0b2418; --line:#1d4a32;
+    --green:#37ff9a; --green-dim:#1f9d63; --cyan:#38d6ff; --blue:#3b82f6;
+    --red:#ff3b4e; --amber:#ffb020; --text:#dff7e9; --muted:#8fb8a2;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:radial-gradient(1200px 700px at 50% -10%,#0d2f1e,var(--bg));color:var(--text);
+    font-family:"Segoe UI",system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;min-height:100vh}
+  header{padding:18px 22px 6px;display:flex;flex-wrap:wrap;gap:10px;align-items:baseline;justify-content:space-between}
+  h1{margin:0;font-size:clamp(22px,3.4vw,34px);letter-spacing:.5px}
+  h1 .dot{color:var(--green)}
+  .subtitle{color:var(--muted);font-size:14px;margin-top:4px}
+  .badge{border:1px solid var(--line);background:var(--panel);border-radius:999px;padding:7px 14px;font-size:13px;color:var(--green)}
+  .badge b{color:#fff}
+  main{display:grid;grid-template-columns:minmax(320px,1.55fr) minmax(300px,1fr);gap:16px;padding:14px 22px 26px;max-width:1500px;margin:0 auto}
+  @media(max-width:980px){main{grid-template-columns:1fr}}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:16px;padding:14px;box-shadow:0 10px 30px rgba(0,0,0,.35)}
+  .card h2{margin:2px 0 10px;font-size:16px;letter-spacing:.4px;text-transform:uppercase;color:var(--green)}
+  .card h2 small{color:var(--muted);text-transform:none;letter-spacing:0;font-weight:400}
+  canvas#radar{width:100%;height:auto;display:block;border-radius:12px;background:#03130b;border:1px solid #123d27}
+  .controls{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+  button{background:#0e2f1f;color:var(--text);border:1px solid var(--line);border-radius:10px;padding:9px 13px;
+    font-size:14px;cursor:pointer;transition:.15s}
+  button:hover{border-color:var(--green-dim);background:#123c28;transform:translateY(-1px)}
+  button.primary{background:var(--green);color:#03240f;font-weight:700;border-color:var(--green)}
+  button.danger{border-color:#6e2430} button.danger:hover{background:#3a1420;border-color:var(--red)}
+  button.friend{border-color:#274b7d} button.friend:hover{background:#12294d;border-color:var(--blue)}
+  .row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-top:12px;color:var(--muted);font-size:14px}
+  input[type=range]{accent-color:var(--green)}
+  label.chk{display:flex;gap:6px;align-items:center;cursor:pointer}
+  input[type=checkbox]{accent-color:var(--green);width:16px;height:16px}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  @media(max-width:560px){.stats{grid-template-columns:repeat(2,1fr)}}
+  .stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}
+  .stat .num{font-size:26px;font-weight:800;line-height:1.1}
+  .stat .lbl{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.6px}
+  .num.red{color:var(--red)} .num.blue{color:#6db3ff} .num.green{color:var(--green)} .num.amber{color:var(--amber)}
+  .legend{display:flex;flex-wrap:wrap;gap:12px;font-size:13px;color:var(--muted);margin:10px 2px 0}
+  .sw{display:inline-block;width:11px;height:11px;border-radius:50%;margin-right:5px;vertical-align:-1px}
+  /* floor */
+  #floor{display:grid;grid-template-columns:repeat(12,1fr);gap:3px}
+  .tile{aspect-ratio:1.35;border-radius:4px;background:#0a2015;border:1px solid #173d28;position:relative;transition:background .25s}
+  .tile.hot-unknown{background:#5c1220;border-color:var(--red);box-shadow:0 0 10px rgba(255,59,78,.55)}
+  .tile.hot-friend{background:#12325f;border-color:var(--blue);box-shadow:0 0 10px rgba(59,130,246,.55)}
+  .tile .who{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:15px}
+  .floor-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:13px;margin-top:10px}
+  .floor-meta b{color:var(--text)}
+  /* alerts */
+  #alerts{list-style:none;margin:0;padding:0;max-height:330px;overflow:auto;display:flex;flex-direction:column;gap:7px}
+  #alerts li{border:1px solid var(--line);border-left-width:4px;border-radius:9px;padding:8px 11px;font-size:13.5px;background:rgba(0,0,0,.22)}
+  #alerts li.crit{border-left-color:var(--red)} #alerts li.warn{border-left-color:var(--amber)}
+  #alerts li.info{border-left-color:var(--cyan)} #alerts li.friend{border-left-color:var(--blue)}
+  #alerts .t{color:var(--muted);font-size:11.5px;margin-right:7px;font-variant-numeric:tabular-nums}
+  .empty{color:var(--muted);font-size:14px}
+  table{width:100%;border-collapse:collapse;font-size:13.5px}
+  th,td{text-align:left;padding:7px 6px;border-bottom:1px solid #143626;vertical-align:top}
+  th{color:var(--green);font-size:11.5px;text-transform:uppercase;letter-spacing:.6px}
+  td .tag{font-weight:700} .tag.red{color:var(--red)} .tag.blue{color:#6db3ff} .tag.cyan{color:var(--cyan)}
+  .note{color:var(--muted);font-size:13px;line-height:1.55}
+  footer{padding:0 22px 26px;color:var(--muted);font-size:13px;max-width:1500px;margin:0 auto;line-height:1.6}
+  .pulse{animation:pulse 1.6s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>RADAR CAPTURE<span class="dot">.</span></h1>
+    <div class="subtitle">Defensive detection &amp; alert simulation — رادار كابتشر: كشف وتنبيه فقط · 4 km air / ground coverage · sensor floor · friend shoe tags</div>
+  </div>
+  <div class="badge"><span class="pulse">●</span> SYSTEM <b id="sysState">ONLINE</b> · <span id="clock">00:00:00</span></div>
+</header>
+
+<main>
+  <!-- RADAR -->
+  <section class="card">
+    <h2>Area Radar <small>— rings at 1 / 2 / 3 / 4 km · building at centre</small></h2>
+    <canvas id="radar" width="920" height="920" aria-label="Radar map simulation"></canvas>
+    <div class="legend">
+      <span><span class="sw" style="background:var(--blue)"></span>Friend (shoe tag / authorized)</span>
+      <span><span class="sw" style="background:var(--red)"></span>Unknown — alert</span>
+      <span>✈ plane</span><span>🛸 drone</span><span>🚗 car</span><span>🚶 person</span>
+    </div>
+    <div class="controls">
+      <button class="primary" id="btnScenario">▶ Run scenario</button>
+      <button id="btnPlane">✈ Unknown plane</button>
+      <button id="btnDrone">🛸 Unknown drone</button>
+      <button class="friend" id="btnFriendDrone">🛸 Friend drone</button>
+      <button id="btnCar">🚗 Unknown car</button>
+      <button id="btnPerson">🚶 Unknown person</button>
+      <button class="friend" id="btnFriend">🚶 Friend (shoe tag)</button>
+      <button id="btnPause">⏸ Pause</button>
+      <button class="danger" id="btnClear">✕ Clear</button>
+    </div>
+    <div class="row">
+      <label>Speed <input type="range" id="speed" min="1" max="40" value="8"> <b id="speedVal">8×</b></label>
+      <label class="chk"><input type="checkbox" id="chkLabels" checked> Labels</label>
+      <label class="chk"><input type="checkbox" id="chkTrails" checked> Trails</label>
+      <label class="chk"><input type="checkbox" id="chkSweep" checked> Sweep</label>
+    </div>
+  </section>
+
+  <!-- SIDE -->
+  <div>
+    <div class="stats">
+      <div class="stat"><div class="num green" id="stTracked">0</div><div class="lbl">Tracked</div></div>
+      <div class="stat"><div class="num red" id="stUnknown">0</div><div class="lbl">Unknown</div></div>
+      <div class="stat"><div class="num blue" id="stFriend">0</div><div class="lbl">Friend</div></div>
+      <div class="stat"><div class="num amber" id="stNearest">—</div><div class="lbl">Nearest unknown</div></div>
+    </div>
+
+    <section class="card" style="margin-bottom:16px">
+      <h2>Sensor Floor <small>— كل بلاطة فيها حساس ضغط/اهتزاز · 12 × 8 tiles · tile = 1 m</small></h2>
+      <div id="floor" aria-label="Sensor floor grid"></div>
+      <div class="floor-meta">
+        <span>🔵 Friend shoe tag <b id="floorFriendPos">—</b></span>
+        <span>🔴 Unknown steps <b id="floorUnknownPos">—</b></span>
+        <span>Sensor events <b id="floorEvents">0</b></span>
+      </div>
+      <div class="controls">
+        <button class="friend" id="btnFloorFriend">🔵 Friend walks in</button>
+        <button id="btnFloorUnknown">🔴 Unknown walks in</button>
+        <button id="btnFloorClear">Clear floor</button>
+      </div>
+      <p class="note">Each tile reports pressure + vibration with its coordinates. The friend's shoe tag answers the floor reader, so the step is classified <b style="color:#6db3ff">FRIEND (blue)</b>. A step with no valid tag is <b style="color:var(--red)">UNKNOWN (red)</b> and raises an alert with the tile coordinates.</p>
+    </section>
+
+    <section class="card" style="margin-bottom:16px">
+      <h2>Alerts <small>— تنبيهات</small></h2>
+      <ul id="alerts"><li class="info"><span class="t">--:--:--</span>System ready. Press <b>Run scenario</b> or spawn a target.</li></ul>
+    </section>
+
+    <section class="card">
+      <h2>Tracked Objects</h2>
+      <table>
+        <thead><tr><th>ID</th><th>Type</th><th>Class</th><th>Distance</th><th>Speed</th><th>Heading</th></tr></thead>
+        <tbody id="tbody"><tr><td colspan="6" class="empty">No objects tracked yet.</td></tr></tbody>
+      </table>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <b>Scope:</b> detection, classification (friend tag vs unknown), tracking and alerting only — no weapon, targeting or interception function.
+  This page is a concept simulation: real 4 km detection of small drones/cars needs licensed radar/RF sensors, site survey, power and legal approval (see README.md).
+</footer>
+
+<script>
+"use strict";
+const RANGE = 4000;                 // metres
+const cv = document.getElementById('radar'), ctx = cv.getContext('2d');
+const W = cv.width, H = cv.height, CX = W/2, CY = H/2, R = W/2 - 46;
+const scale = R / RANGE;
+let entities = [], alerts = [], running = true, speedMul = 8, sweep = 0, simTime = 0, seq = 0;
+const $ = id => document.getElementById(id);
+
+const ICONS = {plane:'✈', drone:'🛸', car:'🚗', person:'🚶'};
+const SPEEDS = {plane:72, drone:17, car:14, person:1.7};   // m/s, realistic-ish
+
+function now(){ return new Date().toTimeString().slice(0,8); }
+function fmtDist(m){ return m >= 1000 ? (m/1000).toFixed(2)+' km' : Math.round(m)+' m'; }
+
+function addAlert(kind, msg){
+  alerts.unshift({kind, msg, t: now()});
+  alerts = alerts.slice(0, 40);
+  $('alerts').innerHTML = alerts.map(a =>
+    `<li class="${a.kind}"><span class="t">${a.t}</span>${a.msg}</li>`).join('');
+}
+
+function spawn(type, friend){
+  seq++;
+  const ang = Math.random()*Math.PI*2;
+  const startDist = type === 'person' ? 320 + Math.random()*180 : RANGE - 60;
+  const x = Math.cos(ang)*startDist, y = Math.sin(ang)*startDist;
+  // head roughly toward the building, with a lateral offset so paths vary
+  const off = (Math.random()-0.5) * (type==='plane' ? 900 : 500);
+  const tx = -Math.sin(ang)*off, ty = Math.cos(ang)*off;
+  const dx = tx-x, dy = ty-y, len = Math.hypot(dx,dy);
+  const sp = SPEEDS[type] * (0.85 + Math.random()*0.3);
+  const e = {
+    id: (friend?'F':'U') + '-' + String(seq).padStart(2,'0'),
+    type, friend, x, y, vx: dx/len*sp, vy: dy/len*sp, speed: sp,
+    trail: [], warned2k:false, warned500:false, born: simTime
+  };
+  entities.push(e);
+  addAlert(friend?'friend':'warn',
+    `${ICONS[type]} <b>${e.id}</b> ${type} ${friend?'authorized (friend tag)':'<b>UNKNOWN</b>'} detected at <b>${fmtDist(startDist)}</b>`);
+  return e;
+}
+
+function scenario(){
+  spawn('plane', false);
+  setTimeout(()=>spawn('drone', false), 600);
+  setTimeout(()=>spawn('car', false), 1200);
+  setTimeout(()=>spawn('drone', true), 1800);
+  setTimeout(()=>spawn('person', false), 2400);
+  setTimeout(()=>spawn('person', true), 3000);
+  floorWalk(true); setTimeout(()=>floorWalk(false), 1500);
+  addAlert('info','Scenario started: unknown plane, drone, car and person approaching; friend drone + tagged person identified in blue.');
+}
+
+/* ---------- floor ---------- */
+const COLS=12, ROWS=8, floorEl=$('floor'), tiles=[];
+for(let r=0;r<ROWS;r++) for(let c=0;c<COLS;c++){
+  const d=document.createElement('div'); d.className='tile'; d.dataset.c=c; d.dataset.r=r;
+  floorEl.appendChild(d); tiles.push(d);
+}
+let walkers=[], floorEvents=0;
+function tileAt(c,r){ return tiles[r*COLS+c]; }
+function floorWalk(friend){
+  if(walkers.some(w=>w.friend===friend)) return;
+  walkers.push({friend, c: friend?0:COLS-1, r: 1+Math.floor(Math.random()*(ROWS-2)), t:0, steps:0});
+  addAlert(friend?'friend':'crit', friend
+    ? '🔵 Shoe tag authenticated at floor entrance — friend entering.'
+    : '🔴 <b>UNKNOWN</b> step detected on sensor floor — no valid shoe tag!');
+}
+function updateFloor(dt){
+  tiles.forEach(t=>{ t.className='tile'; t.innerHTML=''; });
+  for(const w of walkers){
+    w.t += dt;
+    if(w.t > 0.55){                       // one step
+      w.t = 0; w.steps++; floorEvents++;
+      w.c += w.friend ? 1 : -1;
+      if(Math.random()<0.35) w.r = Math.max(0, Math.min(ROWS-1, w.r + (Math.random()<0.5?-1:1)));
+      if(w.c < 0 || w.c >= COLS){ w.done = true; continue; }
+      const pos = `tile (${w.c}, ${w.r}) · x=${w.c} m, y=${w.r} m`;
+      if(w.friend) $('floorFriendPos').textContent = pos; else $('floorUnknownPos').textContent = pos;
+      if(w.steps % 4 === 0)
+        addAlert(w.friend?'friend':'crit',
+          `${w.friend?'🔵 Friend':'🔴 <b>UNKNOWN</b>'} step at <b>${pos}</b> — coordinates sent to radar dashboard.`);
+    }
+    if(w.c>=0 && w.c<COLS){
+      const t = tileAt(w.c, w.r);
+      t.classList.add(w.friend?'hot-friend':'hot-unknown');
+      t.innerHTML = `<span class="who">${w.friend?'🔵':'🔴'}</span>`;
+    }
+  }
+  walkers = walkers.filter(w=>!w.done);
+  $('floorEvents').textContent = floorEvents;
+}
+
+/* ---------- radar drawing ---------- */
+function draw(){
+  ctx.clearRect(0,0,W,H);
+  // range rings
+  for(let km=1; km<=4; km++){
+    ctx.beginPath(); ctx.arc(CX,CY,R*km/4,0,Math.PI*2);
+    ctx.strokeStyle = km===4 ? '#2f7d52' : '#173d28'; ctx.lineWidth = km===4?2:1; ctx.stroke();
+    ctx.fillStyle = '#5f9c7c'; ctx.font = '13px system-ui';
+    ctx.fillText(km+' km', CX + R*km/4 - 34, CY - 6);
+  }
+  // cross + diagonals
+  ctx.strokeStyle='#123322'; ctx.lineWidth=1;
+  for(const a of [0,Math.PI/4,Math.PI/2,3*Math.PI/4]){
+    ctx.beginPath();
+    ctx.moveTo(CX-Math.cos(a)*R, CY-Math.sin(a)*R);
+    ctx.lineTo(CX+Math.cos(a)*R, CY+Math.sin(a)*R); ctx.stroke();
+  }
+  // compass
+  ctx.fillStyle='#8fb8a2'; ctx.font='bold 15px system-ui'; ctx.textAlign='center';
+  ctx.fillText('N',CX,CY-R-14); ctx.fillText('S',CX,CY+R+26);
+  ctx.fillText('W',CX-R-20,CY+5); ctx.fillText('E',CX+R+20,CY+5);
+  ctx.textAlign='left';
+  // sweep
+  if($('chkSweep').checked){
+    const grad = ctx.createConicGradient ? null : null;
+    ctx.save(); ctx.translate(CX,CY); ctx.rotate(sweep);
+    const g = ctx.createLinearGradient(0,0,R,0);
+    g.addColorStop(0,'rgba(55,255,154,0.20)'); g.addColorStop(1,'rgba(55,255,154,0)');
+    ctx.fillStyle=g; ctx.beginPath(); ctx.moveTo(0,0);
+    ctx.arc(0,0,R,-0.5,0); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle='rgba(55,255,154,0.8)'; ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(R,0); ctx.stroke();
+    ctx.restore();
+  }
+  // building
+  ctx.fillStyle='#0e2f1f'; ctx.strokeStyle='#37ff9a'; ctx.lineWidth=1.5;
+  ctx.fillRect(CX-17,CY-12,34,24); ctx.strokeRect(CX-17,CY-12,34,24);
+  ctx.font='15px system-ui'; ctx.fillText('🏠',CX-9,CY+5);
+  ctx.fillStyle='#dff7e9'; ctx.font='11px system-ui'; ctx.fillText('BUILDING',CX-26,CY+28);
+  // entities
+  for(const e of entities){
+    const px = CX + e.x*scale, py = CY + e.y*scale;
+    const col = e.friend ? '#3b82f6' : '#ff3b4e';
+    if($('chkTrails').checked && e.trail.length>1){
+      ctx.beginPath(); ctx.strokeStyle = col+'66'; ctx.lineWidth=1.5;
+      e.trail.forEach((p,i)=>{ const tx=CX+p[0]*scale, ty=CY+p[1]*scale; i?ctx.lineTo(tx,ty):ctx.moveTo(tx,ty); });
+      ctx.stroke();
+    }
+    ctx.beginPath(); ctx.arc(px,py,11,0,Math.PI*2);
+    ctx.fillStyle = col+'33'; ctx.fill(); ctx.strokeStyle=col; ctx.lineWidth=2; ctx.stroke();
+    ctx.font='14px system-ui'; ctx.fillText(ICONS[e.type], px-8, py+5);
+    // velocity vector
+    ctx.beginPath(); ctx.strokeStyle=col; ctx.lineWidth=1.5;
+    ctx.moveTo(px,py); ctx.lineTo(px+e.vx*scale*22, py+e.vy*scale*22); ctx.stroke();
+    if($('chkLabels').checked){
+      const d = Math.hypot(e.x,e.y);
+      ctx.fillStyle = e.friend ? '#9cc6ff' : '#ffb3ba'; ctx.font='bold 12px system-ui';
+      ctx.fillText(`${e.id} ${fmtDist(d)}`, px+14, py-8);
+    }
+  }
+}
+
+/* ---------- update ---------- */
+let last = performance.now(), tableTick = 0;
+function frame(t){
+  const rawDt = Math.min(0.05,(t-last)/1000); last=t;
+  const dt = running ? rawDt*speedMul : 0;
+  simTime += dt; sweep += dt*0.55;
+  for(const e of entities){
+    e.x += e.vx*dt; e.y += e.vy*dt;
+    if(!e.trail.length || Math.hypot(e.x-e.trail[e.trail.length-1][0], e.y-e.trail[e.trail.length-1][1])>60){
+      e.trail.push([e.x,e.y]); if(e.trail.length>40) e.trail.shift();
+    }
+    const d = Math.hypot(e.x,e.y);
+    if(!e.friend && !e.warned2k && d<2000){ e.warned2k=true;
+      addAlert('warn',`⚠️ <b>${e.id}</b> ${e.type} crossed <b>2 km</b> warning ring.`); }
+    if(!e.friend && !e.warned500 && d<500){ e.warned500=true;
+      addAlert('crit',`🚨 <b>${e.id}</b> ${e.type} inside <b>500 m</b> — critical proximity alert!`); }
+    if(d < 90){ e.arrived = true;
+      addAlert(e.friend?'friend':'crit', e.friend
+        ? `🔵 <b>${e.id}</b> arrived at building — identity confirmed by tag.`
+        : `🚨 <b>${e.id}</b> ${e.type} reached the building perimeter!`); }
+    if(d > RANGE+500) e.arrived = true;
+  }
+  entities = entities.filter(e=>!e.arrived);
+  if(running) updateFloor(rawDt*Math.min(speedMul,10)/4);
+  draw();
+  // stats + table (throttled)
+  if(t-tableTick > 250){
+    tableTick=t;
+    $('clock').textContent = now();
+    const unk = entities.filter(e=>!e.friend), fr = entities.filter(e=>e.friend);
+    $('stTracked').textContent = entities.length;
+    $('stUnknown').textContent = unk.length;
+    $('stFriend').textContent = fr.length;
+    $('stNearest').textContent = unk.length ? fmtDist(Math.min(...unk.map(e=>Math.hypot(e.x,e.y)))) : '—';
+    $('sysState').textContent = running ? 'ONLINE' : 'PAUSED';
+    $('tbody').innerHTML = entities.length ? entities.map(e=>{
+      const d=Math.hypot(e.x,e.y);
+      const hdg=((Math.atan2(e.vx,-e.vy)*180/Math.PI)+360)%360;
+      return `<tr><td><b>${e.id}</b></td><td>${ICONS[e.type]} ${e.type}</td>
+        <td><span class="tag ${e.friend?'blue':'red'}">${e.friend?'FRIEND':'UNKNOWN'}</span></td>
+        <td>${fmtDist(d)}</td><td>${Math.round(e.speed*3.6)} km/h</td><td>${Math.round(hdg)}°</td></tr>`;
+    }).join('') : '<tr><td colspan="6" class="empty">No objects tracked yet.</td></tr>';
+  }
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ---------- controls ---------- */
+$('btnScenario').onclick = scenario;
+$('btnPlane').onclick = ()=>spawn('plane',false);
+$('btnDrone').onclick = ()=>spawn('drone',false);
+$('btnFriendDrone').onclick = ()=>spawn('drone',true);
+$('btnCar').onclick = ()=>spawn('car',false);
+$('btnPerson').onclick = ()=>spawn('person',false);
+$('btnFriend').onclick = ()=>spawn('person',true);
+$('btnFloorFriend').onclick = ()=>floorWalk(true);
+$('btnFloorUnknown').onclick = ()=>floorWalk(false);
+$('btnFloorClear').onclick = ()=>{ walkers=[]; $('floorFriendPos').textContent='—'; $('floorUnknownPos').textContent='—'; };
+$('btnClear').onclick = ()=>{ entities=[]; addAlert('info','All tracks cleared.'); };
+$('btnPause').onclick = ev=>{ running=!running; ev.target.textContent = running?'⏸ Pause':'▶ Resume'; };
+$('speed').oninput = ev=>{ speedMul=+ev.target.value; $('speedVal').textContent=speedMul+'×'; };
+</script>
+</body>
+</html>
