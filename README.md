@@ -1,18 +1,16 @@
 # Radar Capture — Defensive Detection System
-# رادار كابتشر — نظام كشف وتنبيه دفاعي
 
-> **Scope / النطاق:** Detection, friend/unknown classification, tracking and alerting **only**.
+> **Scope:** Detection, friend/unknown classification, tracking and alerting **only**.
 > No weapon, targeting, interception or jamming function.
-> كشف وتصنيف (صديق/مجهول) وتتبّع وتنبيه فقط — بدون أي وظيفة سلاح أو استهداف أو تشويش.
 
-**Simulation / المحاكاة:** open `index.html` in any browser (no server needed).
-افتح `index.html` في أي متصفح. Press **Run scenario** to see an unknown plane, drone,
+**Simulation:** open `index.html` in any browser (no server needed).
+Press **Run scenario** to see an unknown plane, drone,
 car and person approach, a friend drone/person shown in blue, and the sensor floor
 classifying tagged vs untagged steps.
 
 ---
 
-## 1. The idea / الفكرة
+## 1. The idea
 
 Protect a building with three detection layers, all feeding one dashboard map:
 
@@ -24,14 +22,10 @@ Protect a building with three detection layers, all feeding one dashboard map:
 | **D. Friend shoe tag** | authorized people | read by floor/perimeter readers | step/track shown **blue = FRIEND** |
 | — | anything with **no valid tag** | — | shown **red = UNKNOWN** + alert |
 
-ثلاث طبقات كشف تتصل بلوحة تحكّم واحدة: رادار منطقة حتى 4 كم للطائرات والدرونات
-والسيارات، حساسات محيط للمبنى، وأرضية بلاطات كل بلاطة فيها حساس ضغط/اهتزاز يكشف
-الخطوة ويرسل إحداثياتها. الصديق يلبس **كابتور (tag) في الحذاء** يتصل بالنظام فيظهر
-بالأزرق، ومن لا يملك كابتور يظهر بالأحمر كمجهول.
 
 ---
 
-## 2. Honest technical reality / الحقيقة التقنية بصراحة
+## 2. Honest technical reality
 
 A single cheap "radar" does **not** detect planes + small drones + cars + people at 4 km.
 Each target type needs a different sensor, and ranges depend heavily on target size,
@@ -52,13 +46,10 @@ RF/camera/radar nodes for drones and cars + sensor floor inside), not as one mag
 The floor + shoe-tag layer is fully buildable today at low cost; the 4 km drone/car
 layer is the expensive, licence-dependent part.
 
-الخلاصة: دائرة 4 كم تتحقق كنظام متكامل من عدة حساسات، لا كجهاز واحد. طبقة الأرضية
-وكابتور الحذاء قابلة للبناء اليوم بتكلفة منخفضة، أما كشف الدرونات والسيارات على 4 كم
-فهو الجزء المكلف والذي يحتاج تراخيص.
 
 ---
 
-## 3. Architecture / المعمارية
+## 3. Architecture
 
 ```
  [ADS-B receiver] ──┐
@@ -86,9 +77,9 @@ layer is the expensive, licence-dependent part.
 
 ---
 
-## 4. Components / المكونات
+## 4. Components
 
-### 4.1 Sensor floor tile (the core invention) / بلاطة الأرضية
+### 4.1 Sensor floor tile (the core invention)
 - Tile 50×50 cm or 100×100 cm, rigid top plate on 4 load cells **or** piezo discs
   **or** a MEMS accelerometer (vibration) — piezo + accelerometer is cheapest.
 - Each tile (or group of 4 tiles) → one **ESP32** node: reads sensors, timestamps
@@ -97,20 +88,20 @@ layer is the expensive, licence-dependent part.
 - Calibration: ignore steps below a weight threshold (pets, dropped objects),
   learn normal vibration noise per tile.
 
-### 4.2 Friend shoe tag / كابتور الحذاء
+### 4.2 Friend shoe tag
 - Small **BLE** (cheap, ~$5–15) or **UWB** (precise position, ~$20–40) tag in the shoe sole/heel.
 - Floor/perimeter readers hear the tag when its owner steps near → step = FRIEND (blue).
 - Must use rotating encrypted IDs (like modern access cards), **not** a fixed MAC/ID
   that anyone can copy. Lost tag ⇒ revoke it in the dashboard immediately.
 
-### 4.3 Area layer / طبقة المنطقة
+### 4.3 Area layer
 - **ADS-B receiver** (RTL-SDR + antenna) for cooperative aircraft — easy win.
 - **RF drone detection** node(s) on the roof; optionally camera with AI verification
   to cut false alarms (birds vs drones).
 - **Ground approach:** cameras + AI or short-range radar at roads/gates rather than
   pretending to track every car at 4 km.
 
-### 4.4 Dashboard / لوحة التحكم
+### 4.4 Dashboard
 - This `index.html` is the UI concept: radar map with 1–4 km rings, blue/red tracks,
   floor grid with live step coordinates, alert log, tracked-objects table.
 - Production version: same UI fed by the gateway over WebSocket; add user login,
@@ -118,7 +109,7 @@ layer is the expensive, licence-dependent part.
 
 ---
 
-## 5. Alert rules / قواعد التنبيه
+## 5. Alert rules
 
 | Event | Level |
 |---|---|
@@ -131,7 +122,7 @@ layer is the expensive, licence-dependent part.
 
 ---
 
-## 6. Limitations & risks / الحدود والمخاطر
+## 6. Limitations & risks
 
 1. **No sensor sees everything.** Silent autonomous drones, low/slow targets behind
    buildings, and bad weather all reduce range. Layered sensors reduce — never
@@ -152,7 +143,7 @@ layer is the expensive, licence-dependent part.
 
 ---
 
-## 7. Indicative costs / تكاليف تقريبية (USD, order-of-magnitude)
+## 7. Indicative costs (USD, order-of-magnitude)
 
 | Phase | What | Rough cost |
 |---|---|---|
@@ -167,7 +158,7 @@ Prices vary by country and supplier; treat as planning ranges, not quotes.
 
 ---
 
-## 8. Prototype roadmap / خطة النماذج الأولية
+## 8. Prototype roadmap
 
 1. **Phase 0 — Simulation (done):** this page; agree the concept and alert rules.
 2. **Phase 1 — One smart tile:** single tile + ESP32 detects a step, sends coordinates,
@@ -185,10 +176,10 @@ Each phase is useful on its own — do not buy Phase 5 hardware before Phase 1 w
 
 ---
 
-## 9. Files / الملفات
+## 9. Files
 
 - `index.html` — interactive simulation (radar map, sensor floor, alerts, controls).
-- `README.md` — this design document (English + Arabic).
+- `README.md` — this English design document.
 
 *Concept design for defensive detection and alerting. Verify local regulations on
 RF transmission, cameras and personal data before any real deployment.*
