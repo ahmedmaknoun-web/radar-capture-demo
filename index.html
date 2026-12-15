@@ -138,11 +138,13 @@ footer{max-width:1560px;margin:0 auto;padding:14px 22px 30px;color:var(--muted);
       <span><i style="background:#ffb020"></i>Warning zone</span>
       <span><i style="background:#2dff9a"></i>Protected site</span>
       <span><i style="background:#a78bfa"></i>RF interference source</span>
+      <span>▲ Aircraft</span><span>■ Drone (cube)</span>
+      <span>▬ Vehicle</span><span>● Person</span>
     </div>
     <div class="controls" aria-label="Simulation controls">
-      <button type="button" data-spawn="plane">✈ Add aircraft</button>
-      <button type="button" data-spawn="drone">◆ Add drone</button>
-      <button type="button" data-spawn="car">▣ Add vehicle</button>
+      <button type="button" data-spawn="plane">▲ Add aircraft</button>
+      <button type="button" data-spawn="drone">■ Add drone</button>
+      <button type="button" data-spawn="car">▬ Add vehicle</button>
       <button type="button" data-spawn="friend">● Add tagged friend</button>
       <button type="button" data-spawn="person">● Add unknown person</button>
       <button type="button" id="jamBtn" class="danger">⚠ Simulate jammer</button>
@@ -237,7 +239,7 @@ footer{max-width:1560px;margin:0 auto;padding:14px 22px 30px;color:var(--muted);
 const canvas=document.getElementById("radar"),ctx=canvas.getContext("2d");
 const W=canvas.width,H=canvas.height,CX=W/2,CY=H/2,R=405,MAX_RANGE=4000;
 let tracks=[],alertCount=0,stepCount=0,paused=false,jammerOn=false,sweep=-Math.PI/2,last=performance.now(),idSeq=1;
-const icons={plane:"✈",drone:"◆",car:"▣",friend:"●",person:"●"};
+const shapes={plane:"triangle",drone:"cube",car:"rectangle",friend:"circle",person:"circle"};
 const labels={plane:"Aircraft",drone:"Drone",car:"Vehicle",friend:"Tagged friend",person:"Unknown person"};
 const speeds={plane:145,drone:24,car:18,friend:2.2,person:2.6};
 
@@ -313,6 +315,40 @@ function moveTracks(dt){
     }
   }
 }
+function drawTrackMarker(t,p,color){
+  const heading=(t.heading-90)*Math.PI/180;
+  ctx.save();ctx.translate(p.x,p.y);
+  ctx.fillStyle=color;ctx.strokeStyle="#fff";ctx.lineWidth=2;ctx.lineJoin="round";
+  if(shapes[t.kind]==="triangle"){
+    // Aircraft: triangle pointing along its heading.
+    ctx.rotate(heading);
+    ctx.beginPath();ctx.moveTo(15,0);ctx.lineTo(-11,-10);ctx.lineTo(-6,0);ctx.lineTo(-11,10);ctx.closePath();
+    ctx.fill();ctx.stroke();
+  }else if(shapes[t.kind]==="cube"){
+    // Drone: isometric cube (square faces with offset depth edges).
+    const s=9,d=6;
+    ctx.beginPath(); // front square face
+    ctx.rect(-s,-s+3,2*s,2*s);ctx.fill();ctx.stroke();
+    ctx.beginPath(); // top face
+    ctx.moveTo(-s,-s+3);ctx.lineTo(-s+d,-s+3-d);ctx.lineTo(s+d,-s+3-d);ctx.lineTo(s,-s+3);ctx.closePath();
+    ctx.globalAlpha=.72;ctx.fill();ctx.globalAlpha=1;ctx.stroke();
+    ctx.beginPath(); // side face
+    ctx.moveTo(s,-s+3);ctx.lineTo(s+d,-s+3-d);ctx.lineTo(s+d,s+3-d);ctx.lineTo(s,s+3);ctx.closePath();
+    ctx.globalAlpha=.45;ctx.fill();ctx.globalAlpha=1;ctx.stroke();
+  }else if(shapes[t.kind]==="rectangle"){
+    // Vehicle: distinct wide rectangle aligned with heading, with cabin line.
+    ctx.rotate(heading);
+    ctx.beginPath();ctx.roundRect(-16,-8,32,16,3);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.moveTo(-4,-8);ctx.lineTo(-4,8);ctx.moveTo(7,-8);ctx.lineTo(7,8);
+    ctx.strokeStyle="rgba(255,255,255,.75)";ctx.lineWidth=1.6;ctx.stroke();
+  }else{
+    // People (tagged friend or unknown): circle.
+    ctx.beginPath();ctx.arc(0,0,11,0,Math.PI*2);ctx.fill();ctx.stroke();
+    ctx.beginPath();ctx.arc(0,0,4,0,Math.PI*2);
+    ctx.fillStyle="#fff";ctx.fill();
+  }
+  ctx.restore();
+}
 function drawRadar(){
   ctx.clearRect(0,0,W,H);
   const bg=ctx.createRadialGradient(CX,CY,20,CX,CY,R+35);
@@ -380,11 +416,9 @@ function drawRadar(){
       ctx.strokeStyle=t.identified?"rgba(96,165,250,.55)":"rgba(251,113,133,.55)";
       ctx.lineWidth=2;ctx.stroke();
     }
-    ctx.beginPath();ctx.arc(p.x,p.y,17,0,Math.PI*2);
-    ctx.fillStyle=t.identified?"rgba(59,130,246,.20)":"rgba(255,59,78,.20)";ctx.fill();
-    ctx.strokeStyle=color;ctx.lineWidth=2;ctx.stroke();
-    ctx.fillStyle="#fff";ctx.font="800 17px system-ui";ctx.textAlign="center";
-    ctx.fillText(icons[t.kind],p.x,p.y+6);
+    ctx.beginPath();ctx.arc(p.x,p.y,20,0,Math.PI*2);
+    ctx.fillStyle=t.identified?"rgba(59,130,246,.16)":"rgba(255,59,78,.16)";ctx.fill();
+    drawTrackMarker(t,p,color);
     ctx.font="700 13px system-ui";ctx.fillStyle=t.identified?"#bfdbfe":"#fecdd3";
     ctx.fillText(`${t.id} ${(t.range/1000).toFixed(1)}km`,p.x,p.y-25);
   }
